@@ -96,6 +96,7 @@
         <div class="parade">${three.map(c => sprite(c)).join('')}</div>
         <button data-a="cpu" style="background:var(--gold);font-size:13px;padding:16px 8px">BATTLE!</button>
         <div class="row"><button data-a="roster">FIGHTERS</button><button data-a="types">TYPES</button><button data-a="snd">SOUND ${soundOn ? 'ON' : 'OFF'}</button></div>
+        <button data-a="trailer" style="font-size:9px">WATCH THE TRAILER</button>
         <div class="rec">RECORD: ${record.w}W - ${record.l}L</div>
       </div>`;
     paintAll();
@@ -104,6 +105,7 @@
       const a = b.dataset.a;
       if (a === 'snd') { soundOn = !soundOn; store.set('sound', soundOn); sfx.tap(); return titleScreen(); }
       sfx.tap();
+      if (a === 'trailer') { location.href = 'trailer.html'; return; }
       if (a === 'types') return showTypes();
       if (a === 'roster') return selectScreen({ browse: true });
       if (a === 'cpu') return pickFighter();
