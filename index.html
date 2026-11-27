@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Charlotte's Finest: Battle Stadium</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#20283c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CF Stadium">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root { --ink:#181820; --paper:#f8f8e8; --navy:#20283c; --gold:#f0c020; --red:#d83030; --grn:#40b048; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { margin:0; height:100%; background:#10141e; overscroll-behavior:none; }
+body { font-family:'Press Start 2P', ui-monospace, Menlo, Consolas, monospace; color:var(--ink); font-size:10px; line-height:1.5;
+  -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+#app { max-width:460px; height:100dvh; margin:0 auto; background:var(--paper); display:flex; flex-direction:column; overflow:hidden; position:relative;
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+canvas.spr { image-rendering:pixelated; image-rendering:crisp-edges; display:block; }
+button { font:inherit; color:var(--ink); background:#fff; border:3px solid var(--ink); border-radius:6px; padding:12px 8px; cursor:pointer;
+  box-shadow:0 3px 0 var(--ink); }
+button:active { transform:translateY(3px); box-shadow:none; }
+button:disabled { opacity:.4; }
+.tag { display:inline-block; color:#fff; font-size:7px; padding:3px 5px; border-radius:3px; letter-spacing:.5px; }
+
+/* ---------- title ---------- */
+.title { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:18px;
+  background:linear-gradient(#58a0e8 0 46%, #88c8f0 46% 50%, #58b048 50% 100%); }
+.logo { text-align:center; color:#fff; text-shadow:3px 3px 0 var(--ink); }
+.logo small { font-size:11px; color:var(--gold); display:block; margin-bottom:8px; }
+.logo h1 { font-size:27px; margin:0; line-height:1.25; }
+.parade { display:flex; justify-content:center; height:112px; }
+.parade canvas { width:112px; height:112px; margin:0 -8px; animation:bob 1s steps(2) infinite; }
+.parade canvas:nth-child(2) { animation-delay:.25s; } .parade canvas:nth-child(3) { animation-delay:.5s; }
+@keyframes bob { 50% { transform:translateY(-4px); } }
+.title button { width:100%; max-width:310px; font-size:11px; }
+.title .row { display:flex; gap:8px; width:100%; max-width:310px; }
+.title .row button { font-size:9px; flex:1; }
+.rec { color:#fff; text-shadow:2px 2px 0 var(--ink); font-size:9px; }
+
+/* ---------- select ---------- */
+.top { background:var(--navy); color:#fff; padding:10px; display:flex; align-items:center; gap:8px; }
+.top h2 { font-size:10px; margin:0; flex:1; line-height:1.5; }
+.top button { padding:8px; font-size:8px; box-shadow:none; }
+.grid { flex:1; overflow-y:auto; display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:8px; align-content:start; }
+.card { border:3px solid var(--ink); border-radius:6px; background:#fff; padding:4px 2px 6px; text-align:center; position:relative; }
+.card canvas { width:100%; aspect-ratio:1; }
+.card .nm { font-size:7px; line-height:1.4; min-height:20px; display:flex; align-items:center; justify-content:center; }
+.card.picked { background:#fff4b8; border-color:#c08000; }
+.card .badge { position:absolute; top:-3px; right:-3px; background:var(--red); color:#fff; border:2px solid var(--ink); border-radius:50%; width:22px; height:22px; font-size:9px; display:flex; align-items:center; justify-content:center; }
+.tray { background:var(--navy); padding:8px; display:flex; gap:6px; align-items:center; }
+.slot { width:48px; height:48px; border:2px dashed #8090b0; border-radius:6px; background:#303a54; }
+.slot canvas { width:100%; height:100%; }
+.tray button { flex:1; font-size:9px; padding:12px 4px; }
+.tray button.go { background:var(--gold); }
+
+/* ---------- sheet (fighter detail) ---------- */
+.veil { position:absolute; inset:0; background:rgba(16,20,30,.75); display:flex; align-items:flex-end; z-index:20; }
+.sheet { background:var(--paper); width:100%; max-height:92%; overflow-y:auto; border-top:4px solid var(--ink); border-radius:12px 12px 0 0; padding:12px; }
+.sheet .hd { display:flex; gap:8px; align-items:center; }
+.sheet .hd canvas { width:104px; height:104px; flex:none; background:#d8ecf8; border:3px solid var(--ink); border-radius:6px; }
+.sheet h3 { margin:0 0 5px; font-size:12px; line-height:1.4; }
+.sheet .sub { font-size:7px; color:#505868; margin-bottom:6px; line-height:1.6; }
+.sheet p { font-family:ui-sans-serif,system-ui,sans-serif; font-size:13px; line-height:1.45; margin:10px 0; }
+.stat { display:flex; align-items:center; gap:6px; font-size:7px; margin:4px 0; }
+.stat span { width:30px; } .stat i { height:8px; background:var(--grn); border:2px solid var(--ink); display:block; }
+.mv { border:2px solid var(--ink); border-radius:6px; background:#fff; padding:7px; margin:6px 0; }
+.mv b { font-size:9px; font-weight:normal; } .mv .meta { float:right; font-size:7px; color:#505868; margin-top:2px; }
+.mv div { font-family:ui-sans-serif,system-ui,sans-serif; font-size:12px; margin-top:5px; line-height:1.35; }
+.trait { background:#fff4b8; border:2px solid #c08000; border-radius:6px; padding:7px; font-size:8px; line-height:1.6; }
+.sheet .btns { display:flex; gap:8px; position:sticky; bottom:-12px; background:var(--paper); padding:8px 0 12px; }
+.sheet .btns button { flex:1; font-size:10px; } .sheet .btns .go { background:var(--gold); }
+table.tc { width:100%; border-collapse:collapse; font-size:7px; margin-top:8px; } table.tc td { padding:6px 3px; border-bottom:2px solid #d0d0c0; vertical-align:middle; }
+
+/* ---------- battle ---------- */
+.field { flex:1; min-height:0; position:relative; overflow:hidden;
+  background:linear-gradient(#b8e0f8 0 38%, #e8f4d8 38% 41%, #a8d890 41% 100%); }
+.plat { position:absolute; width:46%; height:9%; border-radius:50%; background:#78b860; border:3px solid #508840; }
+.plat.foe { right:2%; top:39%; } .plat.me { left:1%; bottom:4%; }
+.fighter { position:absolute; height:42%; aspect-ratio:1; }
+.fighter canvas { width:100%; height:100%; }
+.fighter.foe { right:1%; top:4%; }
+.fighter.me { left:0; bottom:6%; }
+.hud { position:absolute; width:45%; background:var(--paper); border:3px solid var(--ink); border-radius:8px 2px 8px 2px; padding:6px 7px; font-size:8px; z-index:3; }
+.hud.foe { left:2%; top:5%; } .hud.me { right:2%; bottom:7%; }
+.hud .n { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:4px; }
+.hud .tags { display:flex; gap:3px; margin-bottom:5px; flex-wrap:wrap; min-height:13px; }
+.hud .tags .tag { font-size:6px; padding:2px 3px; }
+.bar { height:9px; border:2px solid var(--ink); border-radius:5px; background:#586068; overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--grn); transition:width .45s linear; }
+.hud .hpn { display:flex; justify-content:space-between; margin-top:4px; font-size:7px; }
+.dots b { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--red); border:1.5px solid var(--ink); margin-left:2px; }
+.dots b.x { background:#a0a0a0; }
+.lunge-me { animation:lungeMe .3s; } .lunge-foe { animation:lungeFoe .3s; }
+@keyframes lungeMe { 50% { transform:translate(22px,-14px); } } @keyframes lungeFoe { 50% { transform:translate(-22px,14px); } }
+.hit { animation:hit .4s steps(1); }
+@keyframes hit { 0%,40%,80% { opacity:0; transform:translateX(5px);} 20%,60%,100% { opacity:1; transform:translateX(-5px);} }
+.faint { transition:transform .5s ease-in, opacity .5s; transform:translateY(70%); opacity:0; }
+.enter { animation:enter .35s steps(4); } @keyframes enter { from { transform:scale(.1); opacity:.3; } }
+.shake { animation:shake .3s; } @keyframes shake { 25% { transform:translateX(-5px);} 75% { transform:translateX(5px);} }
+#toast { position:absolute; left:5%; right:5%; top:43%; z-index:6; background:#fff; border:3px solid var(--ink); border-radius:10px; padding:8px 10px;
+  font-family:ui-sans-serif,system-ui,sans-serif; font-size:13px; line-height:1.3; box-shadow:0 4px 0 rgba(0,0,0,.35); display:none; }
+#toast b { display:block; font-size:10px; color:#1890d8; margin-bottom:2px; } #toast.on { display:block; animation:pop .15s; }
+@keyframes pop { from { transform:translateY(-10px); opacity:0; } }
+#log { height:76px; border:4px double var(--ink); border-radius:8px; margin:6px; padding:9px 10px; background:#fff; font-size:10px; line-height:1.7; overflow:hidden; flex:none; }
+#menu { flex:none; padding:0 6px 8px; min-height:176px; }
+.moves { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.moves button { text-align:left; padding:8px 7px; font-size:8px; line-height:1.5; min-height:58px; border-left-width:9px; position:relative; }
+.moves button small { display:block; font-size:6.5px; color:#505868; margin-top:5px; }
+.moves button em { position:absolute; right:5px; bottom:6px; font-style:normal; font-size:7px; }
+.opts { display:flex; gap:6px; margin-top:8px; } .opts button { flex:1; font-size:8px; padding:10px 2px; }
+.who { font-size:8px; text-align:center; padding:0 0 6px; color:#505868; }
+.teamlist button { display:flex; width:100%; align-items:center; gap:8px; text-align:left; margin:6px 0; padding:6px 8px; font-size:9px; }
+.teamlist canvas { width:48px; height:48px; flex:none; } .teamlist .bar { width:100%; margin-top:6px; }
+.pass { position:absolute; inset:0; z-index:30; background:var(--navy); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; text-align:center; padding:24px; font-size:13px; line-height:1.8; }
+.result { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; background:var(--navy); color:#fff; }
+.result h1 { font-size:20px; color:var(--gold); margin:0; line-height:1.4; } .result .parade { height:104px; } .result .parade canvas { width:104px; height:104px; }
+.result button { width:100%; max-width:300px; font-size:11px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="js/data.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
