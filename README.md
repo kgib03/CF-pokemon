@@ -1,10 +1,10 @@
 # Charlotte's Finest: Battle Stadium
 
-A 3-on-3 turn-based battle game for phones, in a Game Boy Color style. Fifteen original fighters, each with four attacks.
+A one-on-one turn-based battle game for phones, in a Game Boy Color style. Fifteen original fighters, each with four attacks.
 
 **Play:** https://kgib03.github.io/CF-pokemon/ (after GitHub Pages is turned on for this repo)
 
-- **1 Player vs CPU** or **2 Players** passing one phone
+- Pick your fighter, then battle the computer, which plays as one of the other fighters
 - On a phone, use "Add to Home Screen" to install it like an app
 
 ## Editing the game

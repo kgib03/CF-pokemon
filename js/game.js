@@ -8,7 +8,7 @@
   const sleep = ms => new Promise(r => setTimeout(r, FAST ? 0 : ms));
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const byId = id => CHARS.find(c => c.id === id);
-  const TEAM = 3;
+  const TEAM = 1;   // fighters per side (1 = straight one-on-one)
   const STAT_NAMES = { atk: 'ATTACK', def: 'DEFENSE', spd: 'SPEED', acc: 'ACCURACY' };
 
   /* ---------- saved settings ---------- */
@@ -94,10 +94,9 @@
       <div class="title">
         <div class="logo"><small>CHARLOTTE'S FINEST</small><h1>BATTLE<br>STADIUM</h1></div>
         <div class="parade">${three.map(c => sprite(c)).join('')}</div>
-        <button data-a="cpu">1 PLAYER vs CPU</button>
-        <button data-a="2p">2 PLAYERS<br><span style="font-size:7px">pass the phone</span></button>
+        <button data-a="cpu" style="background:var(--gold);font-size:13px;padding:16px 8px">BATTLE!</button>
         <div class="row"><button data-a="roster">FIGHTERS</button><button data-a="types">TYPES</button><button data-a="snd">SOUND ${soundOn ? 'ON' : 'OFF'}</button></div>
-        <div class="rec">vs CPU RECORD: ${record.w}W - ${record.l}L</div>
+        <div class="rec">RECORD: ${record.w}W - ${record.l}L</div>
       </div>`;
     paintAll();
     app.querySelector('.title').onclick = e => {
@@ -107,15 +106,33 @@
       sfx.tap();
       if (a === 'types') return showTypes();
       if (a === 'roster') return selectScreen({ browse: true });
-      if (a === 'cpu') return selectScreen({ label: 'PICK YOUR 3 FIGHTERS', done: t => startBattle({ cpu: true, teams: [t, cpuTeam(t)] }) });
-      if (a === '2p') return selectScreen({ label: 'PLAYER 1: PICK 3', done: t1 =>
-        passScreen('Pass the phone to<br>PLAYER 2', () => selectScreen({ label: 'PLAYER 2: PICK 3', done: t2 => startBattle({ cpu: false, teams: [t1, t2] }) })) });
+      if (a === 'cpu') return pickFighter();
     };
   }
   function cpuTeam(avoid) {
     const pool = CHARS.map(c => c.id).filter(id => !avoid.includes(id)).sort(() => Math.random() - 0.5);
     return pool.slice(0, TEAM);
   }
+  const pickFighter = () => selectScreen({ label: 'CHOOSE YOUR FIGHTER', done: t => versus(t, cpuTeam(t)) });
+
+  /* VS splash: you against the computer's fighter */
+  function versus(mine, theirs) {
+    const a = byId(mine[0]), b = byId(theirs[0]);
+    app.onclick = null;
+    app.innerHTML = `
+      <div class="vs">
+        <div class="half top"><div><small>COMPUTER</small><h2>${esc(b.name)}</h2><div class="sub">${esc(b.title)}</div>${b.types.map(tag).join(' ')}</div>${sprite(b)}</div>
+        <div class="vsmark">VS</div>
+        <div class="half bot">${sprite(a, true)}<div><small>YOU</small><h2>${esc(a.name)}</h2><div class="sub">${esc(a.title)}</div>${a.types.map(tag).join(' ')}</div></div>
+        <div class="taphint">TAP TO START</div>
+      </div>`;
+    paintAll(); sfx.win();
+    let go = false;
+    const start = () => { if (go) return; go = true; startBattle({ cpu: true, teams: [mine, theirs] }); };
+    $('.vs').onclick = () => { sfx.tap(); start(); };
+    setTimeout(() => { if ($('.vs')) start(); }, FAST ? 0 : 3500);
+  }
+
   function passScreen(msg, then) {
     const d = document.createElement('div'); d.className = 'pass';
     d.innerHTML = `<div>${msg}</div><button>READY</button>`;
@@ -135,19 +152,17 @@
           const i = team.indexOf(c.id);
           return `<div class="card${i >= 0 ? ' picked' : ''}" data-id="${c.id}">${i >= 0 ? `<div class="badge">${i + 1}</div>` : ''}${sprite(c)}<div class="nm">${esc(c.name)}</div><div>${c.types.map(t => `<span class="tag" style="background:${TYPES[t].color};font-size:5.5px;padding:2px 3px">${t}</span>`).join(' ')}</div></div>`;
         }).join('')}</div>
-        ${opt.browse ? '' : `<div class="tray">${[0, 1, 2].map(i => `<div class="slot">${team[i] ? sprite(byId(team[i])) : ''}</div>`).join('')}
-          <button data-a="rand">RANDOM</button><button class="go" data-a="go" ${team.length === TEAM ? '' : 'disabled'}>BATTLE!</button></div>`}`;
+        ${opt.browse ? '' : `<div class="tray"><button data-a="rand">RANDOM FIGHTER</button></div>`}`;
       paintAll();
     };
     const detail = c => {
       const i = team.indexOf(c.id), full = team.length >= TEAM;
       const v = openVeil(sheetHtml(c) + `<div class="btns"><button data-x="close">CLOSE</button>${opt.browse ? '' :
-        (i >= 0 ? '<button data-x="rm">REMOVE</button>' : `<button class="go" data-x="add" ${full ? 'disabled' : ''}>${full ? 'TEAM FULL' : 'ADD TO TEAM'}</button>`)}</div>`);
+        '<button class="go" data-x="add">FIGHT AS ' + esc(c.name) + '</button>'}</div>`);
       v.querySelector('.btns').onclick = e => {
         const x = e.target.dataset.x; if (!x) return; sfx.tap();
-        if (x === 'add') team.push(c.id);
-        if (x === 'rm') team.splice(i, 1);
-        v.remove(); if (x !== 'close') draw();
+        v.remove();
+        if (x === 'add') { app.onclick = null; opt.done([c.id]); }
       };
     };
     app.onclick = e => {
@@ -157,8 +172,7 @@
       const b = e.target.closest('button'); if (!b) return;
       sfx.tap();
       if (b.dataset.a === 'back') { app.onclick = null; return titleScreen(); }
-      if (b.dataset.a === 'rand') { team = CHARS.map(c => c.id).sort(() => Math.random() - 0.5).slice(0, TEAM); return draw(); }
-      if (b.dataset.a === 'go' && team.length === TEAM) { app.onclick = null; return opt.done(team.slice()); }
+      if (b.dataset.a === 'rand') { app.onclick = null; return opt.done([pick(CHARS).id]); }
     };
     draw();
   }
@@ -169,7 +183,7 @@
   let B = null;       // current battle
   let typing = false, skipType = false, tapDone = null;
 
-  const mkMon = id => { const c = byId(id); const maxhp = c.hp * 2 + 90; return { c, hp: maxhp, maxhp, st: { atk: 0, def: 0, spd: 0, acc: 0 }, status: null, jinx: false, heals: 3 }; };
+  const mkMon = id => { const c = byId(id); const maxhp = c.hp * 3 + 110; return { c, hp: maxhp, maxhp, st: { atk: 0, def: 0, spd: 0, acc: 0 }, status: null, jinx: false, heals: 3 }; };
   const act = s => B.sides[s].team[B.sides[s].active];
   const alive = s => B.sides[s].team.filter(m => m.hp > 0).length;
   const stageMult = n => n >= 0 ? (2 + n) / 2 : 2 / (2 - n);
@@ -223,7 +237,7 @@
       <div class="n">${esc(m.c.name)}</div>
       <div class="tags">${st.length ? st.join('') : m.c.types.map(tag).join('')}</div>
       <div class="bar"><i style="width:${pct}%;background:${col}"></i></div>
-      <div class="hpn"><span>${Math.max(0, m.hp)}/${m.maxhp}</span><span class="dots">${side.team.map(t => `<b class="${t.hp > 0 ? '' : 'x'}"></b>`).join('')}</span></div>`;
+      <div class="hpn"><span>${Math.max(0, m.hp)}/${m.maxhp}</span><span class="dots">${side.team.length > 1 ? side.team.map(t => `<b class="${t.hp > 0 ? '' : 'x'}"></b>`).join('') : ''}</span></div>`;
   }
   function setHp(s) {            // animate the bar without rebuilding the HUD
     const m = act(s), pct = Math.max(0, m.hp / m.maxhp * 100), bar = $('#hud' + s + ' .bar i');
@@ -254,7 +268,7 @@
   /* ---------- turn flow ---------- */
   async function battleLoop() {
     const my = B;
-    await say(`${B.sides[1].name} sends out ${act(1).c.name}!`);
+    await say(`${act(1).c.name} steps up to battle!`);
     await say(`${act(1).c.name}: "${act(1).c.intro}"`);
     await say(`Go, ${act(0).c.name}!`);
     while (B === my && !B.over) {
@@ -280,7 +294,7 @@
           const e = mv.pow ? typeEff(mv.type, foe.c.types) : 1;
           return `<button data-m="${i}" style="border-left-color:${TYPES[mv.type].color}">${esc(mv.name)}<small>${mv.type} ${mv.pow > 1 ? '· ' + mv.pow + (mv.hits ? 'x' + mv.hits[1] : '') : mv.powFn ? '· ??' : '· STATUS'}</small>${e > 1 ? '<em style="color:#208030">&#9650;</em>' : e < 1 ? '<em style="color:#c03030">&#9660;</em>' : ''}</button>`;
         }).join('')}</div>
-        <div class="opts"><button data-o="switch" ${alive(s) > 1 ? '' : 'disabled'}>SWITCH</button><button data-o="info">INFO</button><button data-o="types">TYPES</button><button data-o="quit">QUIT</button></div>`;
+        <div class="opts">${TEAM > 1 ? `<button data-o="switch" ${alive(s) > 1 ? '' : 'disabled'}>SWITCH</button>` : ''}<button data-o="info">INFO</button><button data-o="types">TYPES</button><button data-o="quit">QUIT</button></div>`;
       menu.onclick = async e => {
         const b = e.target.closest('button'); if (!b || b.disabled) return; sfx.tap();
         if (b.dataset.m !== undefined) { menu.onclick = null; menu.innerHTML = ''; return resolve({ t: 'move', mv: m.c.moves[+b.dataset.m] }); }
@@ -500,17 +514,17 @@
       <div class="result">
         <h1>${b.cpu ? (winner === 0 ? 'YOU WIN!' : 'YOU LOSE...') : side.name + '<br>WINS!'}</h1>
         <div class="parade">${side.team.map(m => sprite(m.c)).join('')}</div>
-        <div style="font-size:9px;line-height:1.8">${side.team.map(m => esc(m.c.name)).join(' · ')}</div>
+        <div style="font-size:10px;line-height:1.8">${esc(side.team[0].c.name)} ${winner === 0 ? 'beat' : 'defeated you. Better luck against'} ${winner === 0 ? esc(b.sides[1].team[0].c.name) + '!' : 'the next one.'}</div>
         ${b.cpu ? `<div class="rec">RECORD: ${record.w}W - ${record.l}L</div>` : ''}
-        <button data-a="again">REMATCH</button><button data-a="new">NEW TEAMS</button><button data-a="title">TITLE SCREEN</button>
+        <button data-a="again">REMATCH</button><button data-a="next">NEW OPPONENT</button><button data-a="new">CHANGE FIGHTER</button><button data-a="title">TITLE SCREEN</button>
       </div>`;
     paintAll();
     $('.result').onclick = e => {
       const a = e.target.dataset.a; if (!a) return; sfx.tap();
-      if (a === 'again') return startBattle({ cpu: b.cpu, teams: b.cpu ? [b.ids[0], cpuTeam(b.ids[0])] : b.ids });
+      if (a === 'again') return versus(b.ids[0], b.ids[1]);
+      if (a === 'next') return versus(b.ids[0], cpuTeam(b.ids[0].concat(b.ids[1])));
       if (a === 'title') return titleScreen();
-      if (b.cpu) return selectScreen({ label: 'PICK YOUR 3 FIGHTERS', done: t => startBattle({ cpu: true, teams: [t, cpuTeam(t)] }) });
-      selectScreen({ label: 'PLAYER 1: PICK 3', done: t1 => passScreen('Pass the phone to<br>PLAYER 2', () => selectScreen({ label: 'PLAYER 2: PICK 3', done: t2 => startBattle({ cpu: false, teams: [t1, t2] }) })) });
+      pickFighter();
     };
   }
 
